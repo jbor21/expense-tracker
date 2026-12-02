@@ -17,6 +17,10 @@ export interface TxPayload {
   amountCents: number;
   kind: 'purchase' | 'refund';
   accountLast4: string | null;
+  /** Set only by the app when the user edits the amount (e.g. a split bill):
+   *  the amount the bank reported, kept so the edit can be shown and undone.
+   *  Same sign convention as `amountCents`. The Worker never writes it. */
+  originalAmountCents?: number;
 }
 
 export interface ReviewPayload {

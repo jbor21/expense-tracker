@@ -16,6 +16,8 @@ export async function decryptTxRows(rows: any[]): Promise<any[]> {
             amount_cents: p.amountCents,
             kind: p.kind,
             account_last4: p.accountLast4,
+            // Only on charges whose amount the user edited (split bills etc.).
+            ...(typeof p.originalAmountCents === 'number' && { original_amount_cents: p.originalAmountCents }),
           };
         } catch {
           return {

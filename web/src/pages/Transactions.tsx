@@ -5,6 +5,7 @@ import { formatCents } from '../lib/money';
 import MonthSwitcher from '../components/MonthSwitcher';
 import PageHeader from '../components/PageHeader';
 import AddTransaction from '../components/AddTransaction';
+import AmountEditor, { type AmountPatch } from '../components/AmountEditor';
 import { decryptTxRows } from '../lib/txcrypto';
 import { normalizeMerchant } from '../lib/categorizer';
 import {
@@ -88,6 +89,10 @@ export default function Transactions() {
     setConfirmDeleteId(null);
   }
 
+  function applyAmountPatch(txnId: string, patch: AmountPatch) {
+    setTransactions(prev => prev.map(t => (t.id === txnId ? { ...t, ...patch } : t)));
+  }
+
   function toggleRow(txnId: string) {
     setEditingId(prev => (prev === txnId ? null : txnId));
     setConfirmDeleteId(null);
@@ -120,6 +125,7 @@ export default function Transactions() {
                       {dateFmt.format(new Date(txn.occurred_at))}
                       {txn.account_last4 && <> · ••{txn.account_last4}</>}
                       {txn.kind === 'refund' && <> · refund</>}
+                      {typeof txn.original_amount_cents === 'number' && <> · edited</>}
                       {auto && <> · remembered</>}
                     </div>
                   </div>
@@ -165,6 +171,7 @@ export default function Transactions() {
                       />
                       Remember for future &lsquo;{txn.merchant_raw?.trim()}&rsquo; charges
                     </label>
+                    <AmountEditor txn={txn} onSaved={patch => applyAmountPatch(txn.id, patch)} />
                   </div>
                 )}
               </div>
