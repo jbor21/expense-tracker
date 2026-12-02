@@ -63,12 +63,13 @@ export default function Transactions() {
     await supabase.from('transactions').update({ category_id: categoryId || null }).eq('id', txnId);
 
     if (remember && categoryId) {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (user) {
-        await learnMerchantCategory(merchantRaw, categoryId, user.id);
+      try {
+        await learnMerchantCategory(merchantRaw, categoryId);
         const next = new Map(memoryMap);
         next.set(normalizeMerchant(merchantRaw), categoryId);
         setMemoryMap(next);
+      } catch {
+        // The category change above stands; only the "remember" part failed.
       }
     }
 

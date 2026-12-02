@@ -39,7 +39,8 @@ export default function AddTransaction({ categories, onClose, onSave }: { catego
       line_idx: 0,
     });
     if (categoryId) {
-      await learnMerchantCategory(merchant.trim(), categoryId, user.id);
+      // Best-effort: the charge is saved; a memory hiccup shouldn't block the sheet.
+      await learnMerchantCategory(merchant.trim(), categoryId).catch(() => {});
     }
     setBusy(false);
     onSave();

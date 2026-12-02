@@ -28,6 +28,7 @@ When you first log in, the app generates a secret key that exists only on your d
 | Purchase vs. refund | ✅ | ❌ ciphertext only |
 | Your budget amounts | ✅ | ❌ ciphertext only |
 | Emails needing review (sender/subject/excerpt) | ✅ | ❌ ciphertext only |
+| Learned merchants ("remember this category") | ✅ | ❌ ciphertext only |
 
 A few things stay unencrypted so the app can work (and it's fair you know exactly what):
 
@@ -73,7 +74,7 @@ blob        = base64({ v: 1, epk, iv, ct })
 
 Binding both public keys into the HKDF `info` ties the AES key to the exact sender/recipient pair. A fresh ephemeral key per message means no two blobs share key material. The relay holds only ephemeral private keys it discards immediately after sealing — it cannot decrypt what it just wrote.
 
-**Encrypted payloads.** Transactions: `{ merchant, amountCents, kind, accountLast4 }` → `transactions.payload_enc`. Review-queue items: `{ sender, subject, excerpt }` → `review_queue.payload_enc`. Budgets: `{ amountCents }` → `budgets.payload_enc` (budgets never pass through the relay — the app seals them with the user's own public key at save). Legacy plaintext columns are nullable and left null for new rows; existing pre-E2EE history is encrypted client-side (and plaintext nulled) on the user's first post-E2EE login, with an idempotent sweep on every app load catching stragglers.
+**Encrypted payloads.** Transactions: `{ merchant, amountCents, kind, accountLast4 }` → `transactions.payload_enc`. Review-queue items: `{ sender, subject, excerpt }` → `review_queue.payload_enc`. Budgets: `{ amountCents }` → `budgets.payload_enc` (budgets never pass through the relay — the app seals them with the user's own public key at save). Learned merchant → category map: `{ v: 1, merchants: { [normalizedMerchant]: { categoryId } } }` → one `learned_merchants.payload_enc` blob per user (a single blob, so the operator sees neither the names nor how many were learned; a `rev` counter gives compare-and-swap writes across devices). Rows left in the 0008 plaintext `merchant_memory` table are folded into the blob and deleted by the every-load sweep; that table no longer accepts inserts or updates. Legacy plaintext columns are nullable and left null for new rows; existing pre-E2EE history is encrypted client-side (and plaintext nulled) on the user's first post-E2EE login, with an idempotent sweep on every app load catching stragglers.
 
 **Deliberately plaintext** (query/servability trade-offs): `occurred_at` (month bucketing), `category_id` + category names (grouping), `message_id`/`line_idx` (server-side dedup so re-forwarded emails don't double-count), profile email + forwarding address.
 
