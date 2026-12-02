@@ -2,6 +2,7 @@ import { supabase } from './supabase';
 import { loadKeys } from './keys';
 import { seal } from '../../../Worker/src/crypto';
 import type { TxPayload, ReviewPayload } from '../../../Worker/src/crypto';
+import { migrateLegacyMerchantMemory } from './merchantMemory';
 
 export async function migrateHistory(onProgress?: (done: number, total: number) => void): Promise<void> {
   const keys = loadKeys();
@@ -91,5 +92,14 @@ export async function migrateHistory(onProgress?: (done: number, total: number) 
     
     done++;
     if (onProgress) onProgress(done, total);
+  }
+
+  // Merchant memory (0008 stored names in clear) → one sealed blob. Best-effort:
+  // a failure leaves the legacy rows for the next every-load sweep and must not
+  // block onboarding's history migration above.
+  try {
+    await migrateLegacyMerchantMemory();
+  } catch {
+    // retried on next app load
   }
 }

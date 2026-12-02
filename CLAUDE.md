@@ -344,6 +344,12 @@ build it into v1.
         unlock-with-phrase on new devices, decrypt-at-fetch boundary
         (Transactions/Budget/AddTransaction/ForwardingSetup), one-time
         client-side history encryption, Settings "Privacy & recovery" card.
+  - [ ] **Merchant memory sealed** (code done, NOT applied/deployed): 0008's
+        `merchant_memory` stored merchant names in clear. Now one sealed blob
+        per user in `learned_merchants` (migration `0010_merchant_memory_e2ee.sql`,
+        `rev` CAS for multi-device writes); `migrateHistory()` folds legacy rows
+        in and deletes them; legacy table locked to select+delete. 15 tests in
+        `web/src/lib/merchantMemory.test.ts`. Apply 0010 *before* deploying web.
 - [ ] Phase 3: CKShare household sharing + budget assistant
 
 _Update this checklist as things land._
