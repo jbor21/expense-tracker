@@ -1,17 +1,26 @@
 import { useEffect, useState } from 'react';
-import { supabase } from '../lib/supabase';
+import {
+  forgetMerchantMemory,
+  loadMerchantMemory,
+  sortedEntries,
+  updateMemoryCategory,
+} from '../lib/merchantMemory';
+
+type Entry = { merchant: string; categoryId: string };
 
 export default function LearnedMerchants({ categories }: { categories: { id: string; name: string; archived?: boolean }[] }) {
-  const [rows, setRows] = useState<{ id: string; normalized_merchant: string; category_id: string }[]>([]);
+  const [rows, setRows] = useState<Entry[]>([]);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
 
   async function load() {
     setLoading(true);
-    const { data } = await supabase
-      .from('merchant_memory')
-      .select('id, normalized_merchant, category_id')
-      .order('normalized_merchant');
-    setRows(data || []);
+    try {
+      setRows(sortedEntries(await loadMerchantMemory()));
+      setFailed(false);
+    } catch {
+      setFailed(true);
+    }
     setLoading(false);
   }
 
@@ -19,14 +28,22 @@ export default function LearnedMerchants({ categories }: { categories: { id: str
     load();
   }, []);
 
-  async function onCategoryChange(id: string, categoryId: string) {
-    await supabase.from('merchant_memory').update({ category_id: categoryId }).eq('id', id);
-    setRows(prev => prev.map(r => (r.id === id ? { ...r, category_id: categoryId } : r)));
+  async function onCategoryChange(merchant: string, categoryId: string) {
+    try {
+      await updateMemoryCategory(merchant, categoryId);
+      setRows(prev => prev.map(r => (r.merchant === merchant ? { ...r, categoryId } : r)));
+    } catch {
+      load();
+    }
   }
 
-  async function onForget(id: string) {
-    await supabase.from('merchant_memory').delete().eq('id', id);
-    setRows(prev => prev.filter(r => r.id !== id));
+  async function onForget(merchant: string) {
+    try {
+      await forgetMerchantMemory(merchant);
+      setRows(prev => prev.filter(r => r.merchant !== merchant));
+    } catch {
+      load();
+    }
   }
 
   const activeCategories = categories.filter(c => !c.archived);
@@ -38,6 +55,8 @@ export default function LearnedMerchants({ categories }: { categories: { id: str
       </p>
       {loading ? (
         <p className="text-sm text-faint">Loading…</p>
+      ) : failed ? (
+        <p className="text-sm text-faint">Couldn&rsquo;t unlock learned merchants on this device.</p>
       ) : rows.length === 0 ? (
         <p className="text-sm text-faint">
           Nothing learned yet. On Activity, pick a category for a charge — future charges from that place will match.
@@ -45,13 +64,13 @@ export default function LearnedMerchants({ categories }: { categories: { id: str
       ) : (
         <ul className="space-y-2">
           {rows.map(row => (
-            <li key={row.id} className="flex items-center gap-2">
-              <span className="flex-1 min-w-0 text-sm font-medium truncate" title={row.normalized_merchant}>
-                {row.normalized_merchant}
+            <li key={row.merchant} className="flex items-center gap-2">
+              <span className="flex-1 min-w-0 text-sm font-medium truncate" title={row.merchant}>
+                {row.merchant}
               </span>
               <select
-                value={row.category_id}
-                onChange={e => onCategoryChange(row.id, e.target.value)}
+                value={row.categoryId}
+                onChange={e => onCategoryChange(row.merchant, e.target.value)}
                 className="border border-line rounded-xl px-2 py-1.5 bg-paper text-sm max-w-[42%] outline-none focus:border-brand">
                 {activeCategories.map(c => (
                   <option key={c.id} value={c.id}>{c.name}</option>
@@ -59,7 +78,7 @@ export default function LearnedMerchants({ categories }: { categories: { id: str
               </select>
               <button
                 type="button"
-                onClick={() => onForget(row.id)}
+                onClick={() => onForget(row.merchant)}
                 className="text-xs px-2 py-1.5 rounded-xl border border-line text-faint shrink-0">
                 Forget
               </button>
